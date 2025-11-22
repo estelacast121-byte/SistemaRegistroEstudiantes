@@ -1,4 +1,6 @@
 ﻿using System.Collections.Generic;
+using System.Configuration;
+using System.Data.SqlClient;
 
 namespace CapaDatos
 {
@@ -13,27 +15,92 @@ namespace CapaDatos
 
     public class EstudianteDAL
     {
-        private static List<Estudiante> estudiantes = new List<Estudiante>()
-        {
-            new Estudiante { Carnet = "E001", Nombre = "Ana",   Apellido = "Martínez", Edad = 20, Carrera = "Ingeniería en Software" },
-            new Estudiante { Carnet = "E002", Nombre = "Luis",  Apellido = "Gómez",    Edad = 22, Carrera = "Diseño Gráfico" },
-            new Estudiante { Carnet = "E003", Nombre = "Karla", Apellido = "López",    Edad = 21, Carrera = "Sistemas Computacionales" }
-        };
+        // Leer la cadena de conexión desde App.config
+        private static string cadenaConexion =
+            ConfigurationManager.ConnectionStrings["ConexionBD"].ConnectionString;
 
         public static List<Estudiante> ObtenerTodos()
         {
-            // Retornamos una nueva lista para evitar manipular directamente la lista interna desde UI
-            return new List<Estudiante>(estudiantes);
+            var lista = new List<Estudiante>();
+
+            using (SqlConnection con = new SqlConnection(cadenaConexion))
+            {
+                con.Open();
+                string query = "SELECT Carnet, Nombre, Apellido, Edad, Carrera FROM Estudiantes";
+
+                using (SqlCommand cmd = new SqlCommand(query, con))
+                using (SqlDataReader dr = cmd.ExecuteReader())
+                {
+                    while (dr.Read())
+                    {
+                        lista.Add(new Estudiante
+                        {
+                            Carnet = dr["Carnet"].ToString(),
+                            Nombre = dr["Nombre"].ToString(),
+                            Apellido = dr["Apellido"].ToString(),
+                            Edad = (int)dr["Edad"],
+                            Carrera = dr["Carrera"].ToString()
+                        });
+                    }
+                }
+            }
+
+            return lista;
         }
 
         public static Estudiante BuscarPorCarnet(string carnet)
         {
-            return estudiantes.Find(e => e.Carnet == carnet);
+            Estudiante est = null;
+
+            using (SqlConnection con = new SqlConnection(cadenaConexion))
+            {
+                con.Open();
+                string query = "SELECT Carnet, Nombre, Apellido, Edad, Carrera " +
+                               "FROM Estudiantes WHERE Carnet = @Carnet";
+
+                using (SqlCommand cmd = new SqlCommand(query, con))
+                {
+                    cmd.Parameters.AddWithValue("@Carnet", carnet);
+
+                    using (SqlDataReader dr = cmd.ExecuteReader())
+                    {
+                        if (dr.Read())
+                        {
+                            est = new Estudiante
+                            {
+                                Carnet = dr["Carnet"].ToString(),
+                                Nombre = dr["Nombre"].ToString(),
+                                Apellido = dr["Apellido"].ToString(),
+                                Edad = (int)dr["Edad"],
+                                Carrera = dr["Carrera"].ToString()
+                            };
+                        }
+                    }
+                }
+            }
+
+            return est;
         }
 
         public static void Agregar(Estudiante estudiante)
         {
-            estudiantes.Add(estudiante);
+            using (SqlConnection con = new SqlConnection(cadenaConexion))
+            {
+                con.Open();
+                string query = "INSERT INTO Estudiantes (Carnet, Nombre, Apellido, Edad, Carrera) " +
+                               "VALUES (@Carnet, @Nombre, @Apellido, @Edad, @Carrera)";
+
+                using (SqlCommand cmd = new SqlCommand(query, con))
+                {
+                    cmd.Parameters.AddWithValue("@Carnet", estudiante.Carnet);
+                    cmd.Parameters.AddWithValue("@Nombre", estudiante.Nombre);
+                    cmd.Parameters.AddWithValue("@Apellido", estudiante.Apellido);
+                    cmd.Parameters.AddWithValue("@Edad", estudiante.Edad);
+                    cmd.Parameters.AddWithValue("@Carrera", estudiante.Carrera);
+
+                    cmd.ExecuteNonQuery();
+                }
+            }
         }
     }
 }
